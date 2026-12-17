@@ -1,0 +1,214 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Rapprochement à trois voies des factures fournisseurs | Skoria</title><meta name="description" content="Comparer la commande, le bon de réception et la facture ligne par ligne. Calculateur d’écarts, cas de livraison partielle et fichier de test."><meta name="robots" content="index,follow"><link rel="canonical" href="https://nomoregambling.github.io/skoria-controle-factures/rapprochement-trois-voies/"><script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Rapprochement à trois voies des factures fournisseurs","description":"Comparer la commande, le bon de réception et la facture ligne par ligne. Calculateur d’écarts, cas de livraison partielle et fichier de test.","url":"https://nomoregambling.github.io/skoria-controle-factures/rapprochement-trois-voies/","author":{"@type":"Organization","name":"Skoria"},"inLanguage":"fr","datePublished":"2026-12-17"}</script><style>
+*{box-sizing:border-box}body{margin:0;color:#173339;background:#fafaf6;font:18px/1.68 system-ui,sans-serif;--ink:#0b4d49;--accent:#b7f5d9}main,header{width:min(92%,810px);margin:auto}header{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #a0b7b5;padding:20px 0;font-size:14px}header b{font-size:25px;letter-spacing:-1px}h1,h2,h3{color:var(--ink);line-height:1.13;text-wrap:balance}h1{font: bold clamp(2.35rem,6vw,4rem)/1.06 Georgia;letter-spacing:-.045em;margin:40px 0 24px}h2{margin:52px 0 15px;font-size:1.8rem;letter-spacing:-.035em}h3{margin-top:30px}main>p:first-of-type{font:1.34rem/1.53 Georgia}a{color:#006560;text-underline-offset:4px}section{background:var(--ink);padding:clamp(16px,4vw,32px);border-radius:16px;color:white;margin:30px 0;font-size:16px}section a,section h2{color:var(--accent)}section h2{margin:0 0 15px}button,.btn{display:inline-block;background:var(--accent);color:#142d39;border:none;padding:12px 16px;border-radius:9px;font:600 16px system-ui;cursor:pointer;margin:6px 6px 6px 0;text-decoration:none}button:hover,.btn:hover{background:white}textarea,input{display:block;width:100%;border:0;border-radius:6px;background:#fffef7;color:#142d39;padding:12px;font:16px/1.5 monospace;margin:8px 0}textarea{white-space:pre;overflow:auto}input{max-width:285px}.wrap,pre{overflow:auto;margin:20px 0}table{border-collapse:collapse;width:100%;font-size:16px}th,td{padding:11px;border-bottom:1px solid #bfd0ce;text-align:left}th,pre,blockquote{background:#e2efeb;color:#103f41}blockquote,pre{padding:18px;margin:22px 0}blockquote p{margin:0}footer{margin:56px 0;padding:20px 0;border-top:1px solid;font-size:15px}.bar{display:flex;height:18px;overflow:hidden;border-radius:5px;margin:12px 0}.bar i{background:var(--accent)}.bar b{background:#e18a68}.bar span{background:#7db1c2}#out{white-space:pre-line;overflow-wrap:anywhere;margin-top:14px;font-variant-numeric:tabular-nums}summary{cursor:pointer}code{overflow-wrap:anywhere} @media print{section{background:white;color:black}section h2,section a{color:black}button{display:none}pre{white-space:pre-wrap}}
+form:has(input){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:8px}label{display:flex;flex-direction:column;justify-content:space-between}#out{padding:15px;background:#ffffff17;border-radius:10px}a{overflow-wrap:anywhere}button{min-height:45px}</style></head><body><header><b>Skoria</b><a href="../">Contrôles de factures</a></header><main><h1>Rapprochement à trois voies des factures fournisseurs</h1><p>Une facture de 750 € arrive pour 60 pièces. Le magasin en a reçu 80. À première vue, il y a de la marge. Pourtant, 30 de ces pièces figurent déjà sur une première facture. Il reste donc 50 pièces à rapprocher. Avec un prix convenu de 12 € et un prix facturé de 12,50 €, l’acheteur doit expliquer un écart de <strong>150 € HT</strong> avant de valider le dossier.</p>
+<p>Le rapprochement à trois voies, aussi appelé <em>three-way matching</em>, confronte la commande, la réception acceptée et la facture. La commande fixe le périmètre et les prix. La réception indique ce que l’entreprise a réellement accepté. La facture présente la demande de règlement. Pour une livraison fractionnée, il faut aussi retrouver les quantités déjà facturées sur cette commande.</p>
+<section><h2>Mesurer les écarts sur une ligne</h2><p>Une ligne de commande en unités, prix en euros HT après remise. Le CSV contient les six valeurs dans l’ordre des champs.
+</p><form><label>Commande<input required id="f0" type="number" step="any" value="100"></label><label>Réception cumulée<input required id="f1" type="number" step="any" value="80"></label><label>Déjà facturé (quantité)<input required id="f2" type="number" step="any" value="30"></label><label>Facture reçue (quantité)<input required id="f3" type="number" step="any" value="60"></label><label>Prix unitaire prévu HT<input required id="f4" type="number" step="any" value="12"></label><label>Prix unitaire facturé HT<input required id="f5" type="number" step="any" value="12.5"></label><button>Calculer</button><button type="reset">Réinitialiser</button></form><div id="out" role="status"></div><p><a href="https://nomoregambling.github.io/skoria-controle-factures/rapprochement-trois-voies/exemple.csv" download>Télécharger le CSV de démonstration</a></p><small>Calcul local dans le navigateur. Utilisez uniquement des données anonymisées.</small></section>
+<script>
+const euros=n=>n.toLocaleString('fr-FR',{style:'currency',currency:'EUR'}),round=n=>Math.round(n*100)/100
+function calc(v){
+const [q,r,f,x,p,u]=v
+if(v.some(z=>!Number.isFinite(z)||z<0||z>1e8)||!q||!x)return 'Renseignez des quantités et prix positifs ou nuls. Commande et facture doivent être positives.'
+const open=Math.max(0,Math.min(q,r)-f),ok=Math.min(open,x)
+return ['Disponible avant cette facture · '+round(open)+' unité(s)','Quantité sans couverture · '+round(x-ok),'Montant couvert au prix prévu · '+euros(ok*p),'Effet quantité au prix prévu · '+euros((x-ok)*p),'Effet prix sur la quantité facturée · '+euros(x*(u-p)),'Écart total à expliquer · '+euros(x*u-ok*p),r>q?'Réception supérieure à la commande.':'',f>Math.min(q,r)?'Facturation antérieure à revoir.':''].filter(Boolean).join('\n')
+
+}
+const form=document.querySelector('form'),out=document.querySelector('#out')
+function run(){out.textContent=calc([...form.querySelectorAll('input,textarea')].map(f=>f.type==='number'?f.valueAsNumber:f.value))}
+form.onsubmit=e=>{e.preventDefault();run()};form.onreset=()=>setTimeout(run,0);form.oninput=()=>out.textContent='Relancez le calcul pour actualiser le résultat.';run()
+</script>
+
+<h2>Reconstituer le dossier avant de comparer les totaux</h2>
+<p>Le 4 novembre, un atelier commande cent pieds de table à 12 € HT l’unité. Le fournisseur livre 30 pieds puis 50. Le premier lot a été facturé dès réception. Sur le second document, le fournisseur porte 60 unités et applique son nouveau tarif. Le responsable de l’atelier consulte le stock et voit 80 pieds sur place. Le comptable regarde les deux factures et en compte 90. Pour comprendre le désaccord, repartez de la chronologie des mouvements.</p>
+<div class="wrap"><table>
+<thead>
+<tr>
+<th>Document</th>
+<th align="right">Mouvement</th>
+<th align="right">Cumul pertinent</th>
+<th>Pièce à consulter</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Commande C41, ligne 2</td>
+<td align="right">100 prévus</td>
+<td align="right">100 commandés</td>
+<td>Tarif accepté</td>
+</tr>
+<tr>
+<td>Réception R81</td>
+<td align="right">30 acceptés</td>
+<td align="right">30 reçus</td>
+<td>Bon signé du dépôt</td>
+</tr>
+<tr>
+<td>Facture F120</td>
+<td align="right">30 facturés</td>
+<td align="right">30 déjà facturés</td>
+<td>Historique des achats</td>
+</tr>
+<tr>
+<td>Réception R93</td>
+<td align="right">50 acceptés</td>
+<td align="right">80 reçus</td>
+<td>Détail du contrôle qualité</td>
+</tr>
+<tr>
+<td>Facture F138</td>
+<td align="right">60 demandés</td>
+<td align="right">90 si validée</td>
+<td>Copie du fournisseur</td>
+</tr>
+</tbody></table></div>
+<p>Les vingt unités qui manquent encore à la commande peuvent parfaitement arriver la semaine suivante. Elles ne suffisent pas à justifier les dix unités excédentaires du jour. Vérifiez si un troisième bon attend sa saisie, si le transporteur livre en plusieurs passages ou si le fournisseur a facturé une quantité prévue avant la préparation du colis.</p>
+<h3>Pourquoi la quantité disponible est de 50</h3>
+<p>Commencez par la plus petite des deux valeurs, quantité commandée et quantité acceptée. Soustrayez ensuite ce que les factures antérieures ont déjà consommé. Ici, le minimum de 100 et 80 vaut 80. Après retrait des 30 unités de F120, il reste 50. Si ce résultat est négatif, le calculateur signale le problème et retient zéro pour la nouvelle facture. Il faut alors réexaminer le passé.</p>
+<p>Cette méthode suppose une commande plafonnée en quantité, des produits homogènes et des retours déjà retranchés des réceptions. Lorsque le contrat prévoit une tolérance, un acompte ou une facturation selon l’avancement, identifiez la clause pertinente avant de décider si un dépassement peut être accepté. Le simulateur se limite à la comparaison arithmétique.</p>
+<h2>Séparer l’écart de quantité et l’écart de prix</h2>
+<p>La facture reçue représente 60 × 12,50 €, soit 750 € HT. Les pièces acceptées encore disponibles représentent 50 × 12 €, soit 600 €. Il reste 150 € à comprendre. Pour répartir cet écart sans compter deux fois les mêmes centimes, mesurez d’abord le surplus d’unités au prix de la commande, puis la différence de prix sur toutes les unités facturées.</p>
+<div class="wrap"><table>
+<thead>
+<tr>
+<th>Passage du montant attendu au montant demandé</th>
+<th>Calcul</th>
+<th align="right">Montant</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Base couverte par les réceptions</td>
+<td>50 × 12 €</td>
+<td align="right">600 €</td>
+</tr>
+<tr>
+<td>Effet de la quantité</td>
+<td>10 × 12 €</td>
+<td align="right">+120 €</td>
+</tr>
+<tr>
+<td>Effet du tarif</td>
+<td>60 × 0,50 €</td>
+<td align="right">+30 €</td>
+</tr>
+<tr>
+<td>Facture reçue</td>
+<td>600 + 120 + 30</td>
+<td align="right">750 €</td>
+</tr>
+</tbody></table></div>
+<p>Une autre décomposition calcule le surplus au tarif facturé, puis le changement de prix sur les seules unités couvertes. Elle aboutit à 125 € et 25 €. Le total reste 150 €. En réunion, indiquez la convention utilisée pour éviter que deux services passent du temps à réconcilier des différences de présentation.</p>
+<h3>Deux anomalies peuvent se compenser</h3>
+<p>Imaginez maintenant une facture de 60 unités à 10 €. Son total de 600 € colle exactement au montant attendu. Le fournisseur a facturé dix unités supplémentaires et proposé un prix inférieur de deux euros. Les deux effets se compensent. Si l’équipe valide sur le seul total, la commande sera consommée trop vite et le contrôle de la livraison suivante deviendra difficile.</p>
+<p>Essayez le prix de 10 € dans le simulateur. Le résultat total tombe à zéro, tandis que la quantité sans couverture reste à dix. C’est la raison pour laquelle il faut garder une colonne par motif. Même un contrôle automatique qui tolère de petits écarts de prix peut signaler une quantité sans réception.</p>
+<h2>Construire une feuille de rapprochement dans Excel</h2>
+<p>Créez une ligne par couple commande et ligne de commande. Conservez la référence de l’article et l’unité de vente en plus de cette clé. Un même produit peut apparaître deux fois dans la commande, à deux tarifs, parce que les livraisons ne concernent pas la même période. Une recherche par référence produit seule sélectionnerait la première occurrence disponible.</p>
+<p>Le CSV proposé en haut de page contient une ligne de six valeurs, sans en-tête. À l’import, choisissez le point-virgule et interprétez le point comme séparateur décimal pour le tarif 12.5. Placez ces valeurs de A2 à F2, puis renseignez les titres suivants.</p>
+<div class="wrap"><table>
+<thead>
+<tr>
+<th>Colonne</th>
+<th>Valeur attendue</th>
+<th>Précaution</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>A</td>
+<td>Quantité commandée</td>
+<td>Inclure les avenants validés</td>
+</tr>
+<tr>
+<td>B</td>
+<td>Quantité reçue nette</td>
+<td>Déduire les refus et retours physiques</td>
+</tr>
+<tr>
+<td>C</td>
+<td>Quantité déjà facturée</td>
+<td>Exclure la facture étudiée</td>
+</tr>
+<tr>
+<td>D</td>
+<td>Quantité du nouveau document</td>
+<td>Vérifier le conditionnement</td>
+</tr>
+<tr>
+<td>E</td>
+<td>Prix HT prévu après remise</td>
+<td>Employer la devise de commande</td>
+</tr>
+<tr>
+<td>F</td>
+<td>Prix HT facturé après remise</td>
+<td>Séparer les frais annexes</td>
+</tr>
+</tbody></table></div>
+<p>En G2, déterminez la quantité que le dossier permet d’expliquer sur la facture entrante.</p>
+<pre><code>=MIN(D2;MAX(0;MIN(A2;B2)-C2))
+</code></pre>
+<p>En H2, calculez l’effet de la quantité. En I2, calculez l’effet du tarif. En J2, comparez directement les deux montants.</p>
+<pre><code>=(D2-G2)*E2
+=D2*(F2-E2)
+=ARRONDI(D2*F2-G2*E2;2)
+</code></pre>
+<p>Ajoutez une vérification indépendante avec la formule suivante. Elle doit renvoyer zéro. Si vous arrondissez les prix unitaires avant multiplication, regardez comment la facture traite les décimales supplémentaires, notamment pour les achats au poids.</p>
+<pre><code>=ARRONDI(H2+I2-J2;2)
+</code></pre>
+<h3>Plusieurs réceptions ou plusieurs factures pour une ligne</h3>
+<p>Rangez les mouvements dans deux feuilles distinctes. Dans Receptions, mettez la commande en A, la ligne en B et la quantité acceptée signée en C. Sur la feuille de contrôle, réservez K2 et L2 aux identifiants de commande et de ligne. Pour calculer le cumul de B2, additionnez toutes les quantités correspondant aux deux critères.</p>
+<pre><code>=SOMME.SI.ENS(Receptions!$C$2:$C$5000;Receptions!$A$2:$A$5000;K2;Receptions!$B$2:$B$5000;L2)
+</code></pre>
+<p>Appliquez la même logique aux factures antérieures. Décidez à quelle date et à quelle heure vous arrêtez l’extraction. Si deux personnes contrôlent la même commande en parallèle, une facture en cours d’approbation peut déjà réserver une partie du solde. Incluez ces réservations une seule fois et prévoyez un dernier contrôle avant validation.</p>
+<h2>Traiter les cas où les trois documents parlent des unités différentes</h2>
+<p>Un fournisseur de vis vend des cartons de 250. Le réceptionnaire compte cinq cartons. La facture annonce 1 250 pièces à 0,08 €. Multiplier cinq par 0,08 € produit un montant absurde. Convertissez la commande, la réception et la facture en pièces, puis ramenez le tarif du carton à la pièce. Cinq cartons à 20 € donnent bien 100 €.</p>
+<p>Une situation plus délicate concerne le retour partiel. Le magasin reçoit 50 pièces, en refuse quatre et conserve les 46 autres. Si le bon indique déjà 46 unités acceptées, une nouvelle soustraction des quatre refus ferait tomber la réception à 42. Demandez au magasin si son export montre les quantités livrées ou les quantités nettes.</p>
+<div class="wrap"><table>
+<thead>
+<tr>
+<th>Situation</th>
+<th>Contrôle à ajouter</th>
+<th>Interlocuteur</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Port facturé sur une ligne distincte</td>
+<td>Conditions de livraison et montant convenu</td>
+<td>Achats</td>
+</tr>
+<tr>
+<td>Remise appliquée en bas du document</td>
+<td>Répartition sur les lignes concernées</td>
+<td>Comptabilité</td>
+</tr>
+<tr>
+<td>Colis endommagé</td>
+<td>Nombre d’unités acceptées et réserves</td>
+<td>Réception</td>
+</tr>
+<tr>
+<td>Révision tarifaire</td>
+<td>Date d’effet, avenant et articles visés</td>
+<td>Acheteur</td>
+</tr>
+<tr>
+<td>Facture reçue deux fois</td>
+<td>Numéro fournisseur, montant et date</td>
+<td>Équipe fournisseurs</td>
+</tr>
+</tbody></table></div>
+<p>Avant de sommer les factures déjà reçues, passez les exports dans le <a href="https://nomoregambling.github.io/skoria-controle-factures/">détecteur de doublons de factures</a>. Une copie de F120 ferait apparaître 60 unités déjà facturées au lieu de 30. Le reste disponible descendrait à 20 et produirait un écart artificiel sur F138.</p>
+<h2>Du contrôle au suivi des exceptions</h2>
+<p>Inscrivez le motif, la pièce attendue, le responsable et la date du prochain examen. Une phrase telle que « facture incorrecte » oblige la personne suivante à refaire tous les calculs. Une annotation utile permet de reprendre le dossier en ouvrant directement la bonne pièce.</p>
+<blockquote>
+<p>C41, ligne 2 — R81 et R93 totalisent 80 unités acceptées. F120 en consomme 30. F138 réclame 60 unités à 12,50 €. Le dépôt doit confirmer la réception de dix pièces supplémentaires et les achats doivent retrouver la validation du tarif.</p>
+</blockquote>
+<p>Si le dépôt retrouve effectivement dix pièces, faites corriger la réception dans le système d’origine. Avec 90 reçues, les 60 unités demandées sont couvertes. L’écart de quantité disparaît. Il reste encore 30 € de tarif à expliquer. Si les achats retrouvent également l’avenant, conservez sa date d’effet et vérifiez que la première facture n’est pas concernée par cette modification.</p>
+<p>Pour les petites structures qui suivent aussi leurs achats dans un registre, le <a href="https://www.skoria.fr/documents/registre-achats">modèle de registre des achats de Skoria</a> permet de repérer les informations à conserver sur le fournisseur et la pièce. Gardez le détail des contrôles dans un onglet distinct. Une seule référence relie alors le document d’origine, les éventuelles corrections et la ligne de suivi.</p>
+<h2>Questions fréquentes</h2>
+<h3>Quelle différence avec un rapprochement à deux voies ?</h3>
+<p>Avec deux voies, on compare la facture à la commande. La troisième ajoute une preuve de réception ou d’acceptation. Dans le cas de l’atelier, le cumul de 90 unités facturées reste inférieur aux cent commandées. Seule la troisième pièce montre le dépassement des 80 effectivement reçues.</p>
+<h3>Comment faire pour une prestation de services ?</h3>
+<p>Remplacez les réceptions physiques par les jours validés, les livrables acceptés ou les jalons prévus au contrat. Pour cinq jours facturés à 600 €, retrouvez les dates d’intervention et la validation du responsable. Si le contrat fixe un forfait, comparez le montant au jalon convenu.</p>
+<h3>Quel seuil d’écart faut-il retenir ?</h3>
+<p>Testez la règle sur des dossiers déjà résolus. Comptez combien de cas légitimes auraient été mis en attente et combien d’erreurs seraient passées. Séparez les écarts d’arrondi, les changements de tarif et les quantités sans preuve de livraison. Une limite unique pour ces trois causes expose aux compensations illustrées plus haut.</p>
+<h3>Comment tester la feuille après une modification ?</h3>
+<p>Conservez trois jeux de valeurs. Le cas initial doit produire 150 €. En portant la réception à 90, vous devez obtenir 30 €. En conservant cette réception et en remettant le prix facturé à 12 €, le résultat doit être nul et la quantité couverte doit atteindre 60. Vérifiez les deux colonnes avant de conclure.</p>
+<footer>Skoria · 17 décembre 2026 · Cas fictif et outil pédagogique réalisés avec assistance IA. Contrôlez les données sur les pièces originales.</footer></main></body></html>

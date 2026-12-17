@@ -1,0 +1,178 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lettrage client dans Excel et rapprochement des règlements | Skoria</title><meta name="description" content="Tester un lettrage de factures et virements, isoler les soldes, traiter les paiements groupés et contrôler les résultats dans Excel."><meta name="robots" content="index,follow"><link rel="canonical" href="https://nomoregambling.github.io/skoria-controle-factures/lettrage-client/"><script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Lettrage client dans Excel et rapprochement des règlements","description":"Tester un lettrage de factures et virements, isoler les soldes, traiter les paiements groupés et contrôler les résultats dans Excel.","url":"https://nomoregambling.github.io/skoria-controle-factures/lettrage-client/","author":{"@type":"Organization","name":"Skoria"},"inLanguage":"fr","datePublished":"2026-12-17"}</script><style>
+*{box-sizing:border-box}body{margin:0;color:#173339;background:#fafaf6;font:18px/1.68 system-ui,sans-serif;--ink:#0b4d49;--accent:#b7f5d9}main,header{width:min(92%,810px);margin:auto}header{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #a0b7b5;padding:20px 0;font-size:14px}header b{font-size:25px;letter-spacing:-1px}h1,h2,h3{color:var(--ink);line-height:1.13;text-wrap:balance}h1{font: bold clamp(2.35rem,6vw,4rem)/1.06 Georgia;letter-spacing:-.045em;margin:40px 0 24px}h2{margin:52px 0 15px;font-size:1.8rem;letter-spacing:-.035em}h3{margin-top:30px}main>p:first-of-type{font:1.34rem/1.53 Georgia}a{color:#006560;text-underline-offset:4px}section{background:var(--ink);padding:clamp(16px,4vw,32px);border-radius:16px;color:white;margin:30px 0;font-size:16px}section a,section h2{color:var(--accent)}section h2{margin:0 0 15px}button,.btn{display:inline-block;background:var(--accent);color:#142d39;border:none;padding:12px 16px;border-radius:9px;font:600 16px system-ui;cursor:pointer;margin:6px 6px 6px 0;text-decoration:none}button:hover,.btn:hover{background:white}textarea,input{display:block;width:100%;border:0;border-radius:6px;background:#fffef7;color:#142d39;padding:12px;font:16px/1.5 monospace;margin:8px 0}textarea{white-space:pre;overflow:auto}input{max-width:285px}.wrap,pre{overflow:auto;margin:20px 0}table{border-collapse:collapse;width:100%;font-size:16px}th,td{padding:11px;border-bottom:1px solid #bfd0ce;text-align:left}th,pre,blockquote{background:#e2efeb;color:#103f41}blockquote,pre{padding:18px;margin:22px 0}blockquote p{margin:0}footer{margin:56px 0;padding:20px 0;border-top:1px solid;font-size:15px}.bar{display:flex;height:18px;overflow:hidden;border-radius:5px;margin:12px 0}.bar i{background:var(--accent)}.bar b{background:#e18a68}.bar span{background:#7db1c2}#out{white-space:pre-line;overflow-wrap:anywhere;margin-top:14px;font-variant-numeric:tabular-nums}summary{cursor:pointer}code{overflow-wrap:anywhere} @media print{section{background:white;color:black}section h2,section a{color:black}button{display:none}pre{white-space:pre-wrap}}
+form:has(input){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:8px}label{display:flex;flex-direction:column;justify-content:space-between}#out{padding:15px;background:#ffffff17;border-radius:10px}a{overflow-wrap:anywhere}button{min-height:45px}</style></head><body><header><b>Skoria</b><a href="../">Contrôles de factures</a></header><main><h1>Lettrage client dans Excel et rapprochement des règlements</h1><p>Un client règle 1 350 € pour deux factures. Il reste 700 € sur la première et 800 € sur la seconde. Comment retrouver les 150 € manquants sans affecter deux fois le virement ? Le lettrage consiste à associer les écritures qui se compensent dans un même compte. Pour préparer le travail dans Excel, conservez une référence par facture, ventilez chaque règlement et vérifiez que la somme des fractions retrouve le montant bancaire.</p>
+<section><h2>Rapprocher les références</h2><p>Une ligne par affectation, sans titres. Code client, facture, montant signé en euros. Séparez les champs par un point-virgule ou une tabulation. Un seul débit positif par facture, 5 000 lignes maximum.
+</p><form><textarea id="f0" rows="8" spellcheck="false" aria-label="Données à contrôler">A;F10;1200
+A;F11;800
+A;F10;-500
+A;F10;-700
+A;F11;-650
+B;F10;300
+B;F10;-330</textarea><button>Calculer</button><button type="reset">Réinitialiser</button></form><div id="out" role="status"></div><p><a href="https://nomoregambling.github.io/skoria-controle-factures/lettrage-client/exemple.csv" download>Télécharger le CSV de démonstration</a></p><small>Calcul local dans le navigateur. Utilisez uniquement des données anonymisées.</small></section>
+<script>
+const euros=n=>n.toLocaleString('fr-FR',{style:'currency',currency:'EUR'}),round=n=>Math.round(n*100)/100
+function calc(v){
+const m=new Map,lines=v[0].trimEnd().split(/\n/),a=[]
+if(lines.length>5000)return 'Trop de lignes.'
+lines.forEach((l,i)=>{
+ let f=l.split(/[;\t]/).map(s=>s.trim()),[c,r,x]=f
+ if(f.length!==3||!c||!r||!/^[-]?\d{1,9}([.,]\d{1,2})?$/.test(x)||!+x.replace(',','.')){a.push('Format à revoir ligne '+(i+1));return}
+ let k=JSON.stringify([c,r]),g=m.get(k)||{c,r,n:0,t:0},z=Math.round(100*Number(x.replace(',','.')))
+ g.t+=z;g.n+=Number(z>0);m.set(k,g)
+})
+if(a.length)return a.join('\n')+'\nCorrigez les rejets pour calculer.'
+for(const {c,r,t,n} of m.values())a.push(c+' / '+r+' · '+euros(t/100)+' · '+(n!==1?'Débit à vérifier':t>0?'Solde ouvert':t<0?'Crédit à expliquer':'Équilibré'))
+return a.join('\n')
+
+}
+const form=document.querySelector('form'),out=document.querySelector('#out')
+function run(){out.textContent=calc([...form.querySelectorAll('input,textarea')].map(f=>f.type==='number'?f.valueAsNumber:f.value))}
+form.onsubmit=e=>{e.preventDefault();run()};form.onreset=()=>setTimeout(run,0);form.oninput=()=>out.textContent='Relancez le calcul pour actualiser le résultat.';run()
+</script>
+
+<h2>Un exemple avec deux clients et trois factures</h2>
+<p>Le client A reçoit F10 pour 1 200 € et F11 pour 800 €. Un premier virement de 500 € mentionne F10. Quelque temps après, un avis de paiement de 1 350 € précise que 700 € terminent F10 et que 650 € concernent F11. Le client B a également une référence F10 dans l’export de démonstration, issu d’un autre système de vente. Son paiement dépasse son solde de 30 €.</p>
+<p>La feuille de travail utilise un signe positif pour la facture et un signe négatif pour le règlement. Cette convention sert à additionner les affectations dans le tableau. Si votre relevé bancaire affiche les encaissements en positif, préparez une colonne de conversion sur une copie.</p>
+<div class="wrap"><table>
+<thead>
+<tr>
+<th>Client</th>
+<th>Facture</th>
+<th>Origine</th>
+<th align="right">Montant signé</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>A</td>
+<td>F10</td>
+<td>Vente</td>
+<td align="right">1 200 €</td>
+</tr>
+<tr>
+<td>A</td>
+<td>F11</td>
+<td>Vente</td>
+<td align="right">800 €</td>
+</tr>
+<tr>
+<td>A</td>
+<td>F10</td>
+<td>Virement V1</td>
+<td align="right">−500 €</td>
+</tr>
+<tr>
+<td>A</td>
+<td>F10</td>
+<td>Fraction de V2</td>
+<td align="right">−700 €</td>
+</tr>
+<tr>
+<td>A</td>
+<td>F11</td>
+<td>Fraction de V2</td>
+<td align="right">−650 €</td>
+</tr>
+<tr>
+<td>B</td>
+<td>F10</td>
+<td>Vente</td>
+<td align="right">300 €</td>
+</tr>
+<tr>
+<td>B</td>
+<td>F10</td>
+<td>Virement V3</td>
+<td align="right">−330 €</td>
+</tr>
+</tbody></table></div>
+<p>L’outil en haut de page additionne par client et par référence. Il indique un solde nul sur A/F10, 150 € ouverts sur A/F11 et un crédit de 30 € sur B/F10. La somme algébrique vaut 120 €. Si l’équipe se contente de ce total, elle risque de demander 120 € à A alors que son dossier reste ouvert de 150 €.</p>
+<h3>Un groupe équilibré doit encore être justifié</h3>
+<p>Deux mouvements de 500 € de sens opposé peuvent s’annuler sans concerner la même prestation. Avant d’attribuer une lettre de rapprochement définitive, cherchez une référence de paiement, un avis de règlement, le détail de la commande ou un échange de confirmation. Le tableur indique la cohérence des montants après affectation. Il ne devine pas la destination d’un virement inconnu.</p>
+<p>Dans notre exemple, l’avis V2 donne la répartition. Sans lui, on pourrait tout aussi bien affecter 800 € à F11 et 550 € à F10. Le solde du client resterait à 150 €, mais l’ancienneté de la créance et le numéro à rappeler seraient différents. Le montant total du compte ne permet pas de départager les deux hypothèses.</p>
+<h2>Construire trois feuilles de travail dans Excel</h2>
+<p>Préparez une feuille Banque avec une seule ligne par virement reçu. Dans Affectations, créez une ligne par mouvement et par facture. Dans Synthese, prévoyez une ligne par couple client et facture. Conservez les références en texte, notamment si le logiciel donne des codes clients comme 0007.</p>
+<div class="wrap"><table>
+<thead>
+<tr>
+<th>Feuille</th>
+<th>Colonnes minimales</th>
+<th>Contrôle principal</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Banque</td>
+<td>Identifiant, montant reçu, date</td>
+<td>Chaque virement apparaît une fois</td>
+</tr>
+<tr>
+<td>Affectations</td>
+<td>Client, facture, montant signé, identifiant de paiement</td>
+<td>Chaque fraction possède une origine</td>
+</tr>
+<tr>
+<td>Synthese</td>
+<td>Client, facture, solde, statut</td>
+<td>Une ligne par facture</td>
+</tr>
+</tbody></table></div>
+<p>Le CSV joint fournit les trois premières colonnes d’Affectations. Importez-le à partir de A2 avec le séparateur point-virgule. Ajoutez la colonne D et portez V1, V2, V2 et V3 sur les lignes des règlements correspondants. Laissez la cellule vide pour les factures. Dans Banque, placez V1, V2 et V3 en A avec respectivement 500, 1 350 et 330 en B.</p>
+<h3>Vérifier que le virement n’a été utilisé qu’une fois</h3>
+<p>En C2 de Banque, additionnez le montant reçu et les fractions négatives associées à V1. Recopiez ensuite pour V2 et V3.</p>
+<pre><code>=ARRONDI(B2+SOMME.SI(Affectations!$D$2:$D$5000;A2;Affectations!$C$2:$C$5000);2)
+</code></pre>
+<p>Le résultat attendu pour V2 est 1 350 − 700 − 650, soit zéro. Si une troisième fraction de 650 € est ajoutée par erreur, l’écart passe à −650 €. Si l’équipe oublie la première fraction, le résultat vaut 700 €. La direction de l’écart aide à choisir les lignes à examiner.</p>
+<p>Vérifiez aussi l’unicité des identifiants dans Banque. Deux virements différents portant tous les deux le libellé « règlement novembre » ne doivent pas partager la même clé. Utilisez un identifiant stable fourni par l’établissement bancaire ou une référence interne documentée.</p>
+<h3>Additionner les mouvements par client et par facture</h3>
+<p>Dans Synthese, placez A et F10 en première ligne de données, puis A et F11, enfin B et F10. En C2, utilisez deux conditions afin que le paiement de B ne vienne jamais réduire la facture de A.</p>
+<pre><code>=ARRONDI(SOMME.SI.ENS(Affectations!$C$2:$C$5000;Affectations!$A$2:$A$5000;A2;Affectations!$B$2:$B$5000;B2);2)
+</code></pre>
+<p>En D2, contrôlez la présence d’une seule facture positive. Cette étape évite de qualifier un groupe vide d’équilibré. Elle suppose que chaque facture a déjà été regroupée en une ligne et que les autres mouvements sont négatifs.</p>
+<pre><code>=NB.SI.ENS(Affectations!$A$2:$A$5000;A2;Affectations!$B$2:$B$5000;B2;Affectations!$C$2:$C$5000;&quot;&gt;0&quot;)
+</code></pre>
+<p>En E2, combinez ces informations pour construire une liste de travail.</p>
+<pre><code>=SI(D2&lt;&gt;1;&quot;Débit à vérifier&quot;;SI(C2=0;&quot;Équilibré&quot;;SI(C2&gt;0;&quot;Solde ouvert&quot;;&quot;Crédit à expliquer&quot;)))
+</code></pre>
+<p>Si les références contiennent les caractères * ou ?, vérifiez les critères de recherche Excel qui peuvent les interpréter comme des jokers. Le calculateur local compare les chaînes après retrait des espaces en début et fin de champ. Il distingue les minuscules des majuscules, ce qui peut également expliquer un résultat différent.</p>
+<h2>Traiter les opérations qui ne se soldent pas immédiatement</h2>
+<h3>Le règlement ne porte aucune référence</h3>
+<p>Rapprochez d’abord le nom du payeur du référentiel client. Un groupe peut payer pour plusieurs filiales et un prestataire d’encaissement peut apparaître à la place de l’acheteur. Notez les factures candidates sans affecter automatiquement le paiement à la plus ancienne. Demandez le détail si plusieurs répartitions restent possibles.</p>
+<h3>Une plateforme déduit ses frais</h3>
+<p>La boutique a deux ventes de 100 € et 80 €. La plateforme vire 174 € après avoir retenu 6 € de frais. Si l’on affecte uniquement le virement net, il manque 6 € aux encaissements clients. Reconstituez le passage du brut au net avec le rapport du prestataire. Le guide de <a href="https://skoria-fr.blogspot.com/2026/12/rapprochement-bancaire-e-commerce.html">rapprochement des virements groupés</a> développe les contrôles sur les commissions et les remboursements.</p>
+<p>Conservez dans ce cas un tableau de passage séparé. Les fractions de ventes brutes totalisent 180 €, les frais diminuent le versement de 6 € et la banque reçoit 174 €. La formule de Banque présentée plus haut suppose un règlement direct sans retenue. Pour un versement net, ajoutez le montant positif des frais justifiés au montant reçu avant comparaison avec les ventes brutes.</p>
+<h3>Un avoir réduit le solde sans mouvement bancaire</h3>
+<p>Indiquez une ligne négative avec la référence de la facture corrigée et un type de mouvement distinct. Gardez le numéro d’avoir dans une colonne dédiée. Ne lui attribuez pas l’identifiant du virement, car cela fausserait le contrôle de Banque. Si le client a déjà obtenu un remboursement, vérifiez que celui-ci n’a pas aussi été déduit du montant à recouvrer.</p>
+<h2>Passer des soldes à la relance</h2>
+<div class="wrap"><table>
+<thead>
+<tr>
+<th>Résultat</th>
+<th>Prochaine étape</th>
+<th>Risque évité</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>A/F10, zéro</td>
+<td>Vérifier V1 et V2 puis classer les justificatifs</td>
+<td>Nouvelle relance sur une pièce réglée</td>
+</tr>
+<tr>
+<td>A/F11, 150 €</td>
+<td>Reprendre l’échéance et confirmer l’affectation</td>
+<td>Réclamer la totalité des 800 €</td>
+</tr>
+<tr>
+<td>B/F10, −30 €</td>
+<td>Rechercher un autre document ou un versement excédentaire</td>
+<td>Compenser deux clients distincts</td>
+</tr>
+</tbody></table></div>
+<p>Pour les structures qui utilisent un livre de recettes, le <a href="https://www.skoria.fr/documents/livre-recettes">modèle expliqué par Skoria</a> montre comment garder une référence vers le justificatif. Un virement ventilé sur plusieurs factures reste un seul mouvement bancaire. Documentez le lien entre ce mouvement et les différentes fractions afin de pouvoir revenir du détail au relevé.</p>
+<p>Avant de transmettre la liste de relance, comparez les dates des derniers encaissements au jour de l’extraction. Un virement reçu après la clôture de l’état peut justifier de retirer un dossier de l’appel du jour tout en conservant son solde historique dans le fichier arrêté.</p>
+<h2>Questions fréquentes et tests de contrôle</h2>
+<h3>Que signifie le lettrage partiel ?</h3>
+<p>Une partie du montant a été rapprochée et un solde demeure. Après V1, F10 présentait encore 700 €. Conservez le lien vers V1 même après réception du second versement pour expliquer le passage du montant initial au solde nul.</p>
+<h3>Peut-on lettrer automatiquement deux montants identiques ?</h3>
+<p>Une correspondance unique sur le montant reste une hypothèse. Vérifiez au minimum le client, la devise, la référence de la pièce et les autres règlements en attente. Limitez le traitement automatique aux dossiers dont la règle de correspondance est démontrable.</p>
+<h3>Comment vérifier que la feuille détecte une erreur ?</h3>
+<p>Retirez la ligne de −700 € dans l’exemple. Le solde de A/F10 remonte à 700 €. Rechargez les données puis remplacez B par A sur la dernière ligne. Le groupe A/F10 présente un crédit de 330 € et B/F10 reste ouvert à 300 €. Le total général n’a pas bougé, alors que les deux dossiers sont désormais faux. Cet essai explique pourquoi le contrôle doit descendre au niveau du client.</p>
+<footer>Skoria · 17 décembre 2026 · Cas fictif et outil pédagogique réalisés avec assistance IA. Contrôlez les données sur les pièces originales.</footer></main></body></html>

@@ -1,0 +1,177 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Numéros de factures manquants dans Excel et contrôle des séries | Skoria</title><meta name="description" content="Repérer les trous, doublons et dates incohérentes dans une séquence de factures avec un vérificateur local, un CSV et des formules Excel."><meta name="robots" content="index,follow"><link rel="canonical" href="https://nomoregambling.github.io/skoria-controle-factures/numerotation-factures/"><script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Numéros de factures manquants dans Excel et contrôle des séries","description":"Repérer les trous, doublons et dates incohérentes dans une séquence de factures avec un vérificateur local, un CSV et des formules Excel.","url":"https://nomoregambling.github.io/skoria-controle-factures/numerotation-factures/","author":{"@type":"Organization","name":"Skoria"},"inLanguage":"fr","datePublished":"2026-12-17"}</script><style>
+*{box-sizing:border-box}body{margin:0;color:#173339;background:#fafaf6;font:18px/1.68 system-ui,sans-serif;--ink:#0b4d49;--accent:#b7f5d9}main,header{width:min(92%,810px);margin:auto}header{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #a0b7b5;padding:20px 0;font-size:14px}header b{font-size:25px;letter-spacing:-1px}h1,h2,h3{color:var(--ink);line-height:1.13;text-wrap:balance}h1{font: bold clamp(2.35rem,6vw,4rem)/1.06 Georgia;letter-spacing:-.045em;margin:40px 0 24px}h2{margin:52px 0 15px;font-size:1.8rem;letter-spacing:-.035em}h3{margin-top:30px}main>p:first-of-type{font:1.34rem/1.53 Georgia}a{color:#006560;text-underline-offset:4px}section{background:var(--ink);padding:clamp(16px,4vw,32px);border-radius:16px;color:white;margin:30px 0;font-size:16px}section a,section h2{color:var(--accent)}section h2{margin:0 0 15px}button,.btn{display:inline-block;background:var(--accent);color:#142d39;border:none;padding:12px 16px;border-radius:9px;font:600 16px system-ui;cursor:pointer;margin:6px 6px 6px 0;text-decoration:none}button:hover,.btn:hover{background:white}textarea,input{display:block;width:100%;border:0;border-radius:6px;background:#fffef7;color:#142d39;padding:12px;font:16px/1.5 monospace;margin:8px 0}textarea{white-space:pre;overflow:auto}input{max-width:285px}.wrap,pre{overflow:auto;margin:20px 0}table{border-collapse:collapse;width:100%;font-size:16px}th,td{padding:11px;border-bottom:1px solid #bfd0ce;text-align:left}th,pre,blockquote{background:#e2efeb;color:#103f41}blockquote,pre{padding:18px;margin:22px 0}blockquote p{margin:0}footer{margin:56px 0;padding:20px 0;border-top:1px solid;font-size:15px}.bar{display:flex;height:18px;overflow:hidden;border-radius:5px;margin:12px 0}.bar i{background:var(--accent)}.bar b{background:#e18a68}.bar span{background:#7db1c2}#out{white-space:pre-line;overflow-wrap:anywhere;margin-top:14px;font-variant-numeric:tabular-nums}summary{cursor:pointer}code{overflow-wrap:anywhere} @media print{section{background:white;color:black}section h2,section a{color:black}button{display:none}pre{white-space:pre-wrap}}
+form:has(input){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:8px}label{display:flex;flex-direction:column;justify-content:space-between}#out{padding:15px;background:#ffffff17;border-radius:10px}a{overflow-wrap:anywhere}button{min-height:45px}</style></head><body><header><b>Skoria</b><a href="../">Contrôles de factures</a></header><main><h1>Numéros de factures manquants dans Excel et contrôle des séries</h1><p>Pour retrouver un numéro de facture manquant dans Excel, séparez les séries, triez leurs numéros par ordre croissant puis comparez chaque ligne à la précédente. Un écart de trois entre 118 et 121 indique deux valeurs absentes du fichier, 119 et 120. Avant toute correction, recherchez-les dans le logiciel d’émission et les archives.</p>
+<section><h2>Tester une série de factures</h2><p>Collez la série, le numéro et la date AAAA-MM-JJ, sans titres, séparés par des points-virgules ou des tabulations. Maximum 5 000 lignes.
+</p><form><textarea id="f0" rows="8" spellcheck="false" aria-label="Données à contrôler">WEB;0018;2026-11-01
+WEB;0019;2026-11-02
+WEB;0021;2026-11-05
+WEB;0021;2026-11-05
+WEB;0022;2026-11-04
+PRO;0019;2026-11-01
+PRO;0020;2026-11-02</textarea><button>Calculer</button><button type="reset">Réinitialiser</button></form><div id="out" role="status"></div><p><a href="https://nomoregambling.github.io/skoria-controle-factures/numerotation-factures/exemple.csv" download>Télécharger le CSV de démonstration</a></p><small>Calcul local dans le navigateur. Utilisez uniquement des données anonymisées.</small></section>
+<script>
+const euros=n=>n.toLocaleString('fr-FR',{style:'currency',currency:'EUR'}),round=n=>Math.round(n*100)/100
+function calc(v){
+const groups=new Map,a=[],lines=v[0].trimEnd().split(/\n/)
+if(lines.length>5000)return 'Limite de 5 000 lignes dépassée.'
+lines.forEach((l,i)=>{
+ let cols=l.split(/[;\t]/).map(x=>x.trim()),[s,n,d]=cols
+ if(cols.length!==3||!s||!/^\d{1,12}$/.test(n)||!/^\d{4}-\d\d-\d\d$/.test(d)||!Number.isFinite(Date.parse(d))||new Date(d).toISOString().slice(0,10)!==d){a.push('Format à revoir ligne '+(i+1));return}
+ if(!groups.has(s))groups.set(s,[])
+ groups.get(s).push({n:+n,d,i:i+1})
+})
+for(const [s,g] of groups){g.sort((x,y)=>x.n-y.n);for(let j=1;j<g.length;j++){
+ const x=g[j-1],y=g[j],gap=y.n-x.n
+ if(!gap)a.push(s+' · doublon '+y.n+' aux lignes '+x.i+' et '+y.i)
+ if(gap>1)a.push(s+' · numéro(s) absent(s) '+(x.n+1)+(gap>2?' à '+(y.n-1):''))
+ if(gap>0&&y.d<x.d)a.push(s+' · date en recul au numéro '+y.n)
+}}
+return a.join('\n')||'Aucun écart interne détecté sur les séries fournies.'
+
+}
+const form=document.querySelector('form'),out=document.querySelector('#out')
+function run(){out.textContent=calc([...form.querySelectorAll('input,textarea')].map(f=>f.type==='number'?f.valueAsNumber:f.value))}
+form.onsubmit=e=>{e.preventDefault();run()};form.onreset=()=>setTimeout(run,0);form.oninput=()=>out.textContent='Relancez le calcul pour actualiser le résultat.';run()
+</script>
+
+<h2>Comprendre les trois alertes de l’exemple</h2>
+<p>La boutique utilise WEB pour ses ventes en ligne et PRO pour une autre série. Dans cet exercice, on suppose que la séparation des séries est justifiée. Le fichier contient sept lignes. Il suffit de regarder la colonne des nombres sans le préfixe pour croire que la séquence est complète. En effet, le numéro 20 apparaît une fois. Il appartient pourtant à PRO alors que le trou se situe dans WEB.</p>
+<div class="wrap"><table>
+<thead>
+<tr>
+<th>Série</th>
+<th>Numéro</th>
+<th>Émission</th>
+<th>Lecture du contrôle</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>WEB</td>
+<td>0018</td>
+<td>1er novembre</td>
+<td>Première valeur visible</td>
+</tr>
+<tr>
+<td>WEB</td>
+<td>0019</td>
+<td>2 novembre</td>
+<td>Suite attendue</td>
+</tr>
+<tr>
+<td>WEB</td>
+<td>0021</td>
+<td>5 novembre</td>
+<td>0020 absent de WEB</td>
+</tr>
+<tr>
+<td>WEB</td>
+<td>0021</td>
+<td>5 novembre</td>
+<td>Deuxième occurrence</td>
+</tr>
+<tr>
+<td>WEB</td>
+<td>0022</td>
+<td>4 novembre</td>
+<td>Date antérieure à celle de 0021</td>
+</tr>
+<tr>
+<td>PRO</td>
+<td>0019</td>
+<td>1er novembre</td>
+<td>Début de la série visible</td>
+</tr>
+<tr>
+<td>PRO</td>
+<td>0020</td>
+<td>2 novembre</td>
+<td>Suite attendue</td>
+</tr>
+</tbody></table></div>
+<p>La date en recul mérite une vérification distincte. Une facture numérotée après une autre peut sembler antérieure lorsque le fichier mélange la date de livraison, la date d’émission et celle de la saisie comptable. Relisez les intitulés des champs avant de chercher une erreur dans les documents eux-mêmes.</p>
+<h3>Quelle règle s’applique aux factures françaises ?</h3>
+<p>La <a href="https://entreprendre.service-public.gouv.fr/vosdroits/F23208">fiche officielle sur la facturation</a> présente les règles de numérotation. Une facture possède un identifiant unique dans une suite chronologique continue. Des séries distinctes sont possibles dans les circonstances qui le justifient. Le contrôle doit donc reproduire l’organisation réellement utilisée par l’émetteur.</p>
+<p>Le <a href="https://www.skoria.fr/documents/facture">modèle de facture commenté de Skoria</a> aide à localiser le numéro et les différentes dates sur la pièce. Pour un contrôle sur plusieurs années, vérifiez comment le logiciel gère les changements d’exercice. Ajouter arbitrairement une séparation au 1er janvier risquerait de cacher une rupture dans une série qui continue d’une année à la suivante.</p>
+<h2>Préparer la feuille Excel sans perdre les zéros</h2>
+<p>Conservez une colonne avec l’identifiant exact tel qu’il apparaît sur le document. Dans une copie de travail, placez le préfixe en A, le suffixe en B et la date d’émission en C. Importez le numéro brut comme texte pour préserver les zéros initiaux. Dans le CSV d’exemple, le séparateur de champ est le point-virgule et la date suit le format année-mois-jour.</p>
+<p>Pour un identifiant comme WEB-2026-0018, le préfixe peut être WEB-2026 et la partie numérique 0018, à condition que l’année fasse réellement partie de la clé de série. Vérifiez cette hypothèse sur les premiers documents de janvier et sur les derniers de décembre. Si le format varie, documentez chaque structure avant de transformer les références.</p>
+<p>En D2, convertissez le suffixe en nombre pour le tri. Recopiez sur les lignes renseignées. Vérifiez les erreurs de conversion et les cellules vides avant de poursuivre.</p>
+<pre><code>=CNUM(B2)
+</code></pre>
+<p>Triez <strong>toutes les colonnes ensemble</strong>, d’abord par série, ensuite par D croissant. À partir de la troisième ligne, calculez le nombre de valeurs manquantes dans E.</p>
+<pre><code>=SI(A3&lt;&gt;A2;0;MAX(0;D3-D2-1))
+</code></pre>
+<p>En F3, affichez le diagnostic de numérotation. Une série qui commence sur la ligne en cours ne doit pas être comparée à la fin de la précédente.</p>
+<pre><code>=SI(A3&lt;&gt;A2;&quot;Début&quot;;SI(D3=D2;&quot;Doublon&quot;;SI(E3&gt;0;&quot;Rupture&quot;;&quot;Suite&quot;)))
+</code></pre>
+<p>Enfin, en G3, vérifiez que les dates ne reculent pas lorsque le numéro augmente. Les dates doivent être des valeurs Excel reconnues. Tester uniquement la présentation visuelle de la cellule ne suffit pas.</p>
+<pre><code>=SI(ET(A3=A2;D3&gt;D2;C3&lt;C2);&quot;Date à contrôler&quot;;&quot;&quot;)
+</code></pre>
+<h2>Contrôler la première et la dernière facture du mois</h2>
+<p>Le détecteur repère les trous entre deux valeurs présentes. Si votre export commence à 0018, il ne peut pas savoir qu’une facture 0017 a été émise le même matin. Pour contrôler les bornes, rapprochez la première valeur du fichier du dernier numéro de la période précédente, puis vérifiez le premier document de la période suivante.</p>
+<div class="wrap"><table>
+<thead>
+<tr>
+<th align="right">Dernier numéro avant le lot</th>
+<th align="right">Premier numéro visible</th>
+<th>Conclusion provisoire</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="right">17</td>
+<td align="right">18</td>
+<td>Jonction cohérente</td>
+</tr>
+<tr>
+<td align="right">15</td>
+<td align="right">18</td>
+<td>Rechercher 16 et 17</td>
+</tr>
+<tr>
+<td align="right">18</td>
+<td align="right">18</td>
+<td>Vérifier un chevauchement d’exports</td>
+</tr>
+<tr>
+<td align="right">27</td>
+<td align="right">18</td>
+<td>Contrôler le périmètre, la série et le tri</td>
+</tr>
+</tbody></table></div>
+<p>Un deuxième test consiste à comparer le nombre de numéros distincts à la taille de l’intervalle. De 18 à 22 inclus, cinq valeurs sont attendues. WEB présente cinq lignes, mais seulement quatre valeurs distinctes. Le numéro répété masque exactement la pièce absente si vous comptez les lignes.</p>
+<h2>Retrouver l’origine du trou sans altérer l’historique</h2>
+<p>Ouvrez d’abord l’export avec le filtre de statut le plus large disponible. Une extraction limitée aux factures payées peut omettre les factures impayées ou soldées par un avoir. Recherchez ensuite le numéro complet dans l’historique des ventes, les PDF archivés et le journal d’émission. Si la boutique a changé de logiciel, consultez aussi la dernière extraction de l’ancien outil.</p>
+<p>Une facture répétée sur plusieurs lignes peut correspondre aux différents articles d’un panier. Comparez le nombre de pièces uniques au nombre de lignes de vente. Le <a href="https://nomoregambling.github.io/skoria-controle-factures/">contrôle des factures en double</a> illustre ce problème côté achats, où une seconde importation du même PDF produit également deux lignes. Ici, c’est le numéro attribué par l’émetteur qui sert de point de départ.</p>
+<div class="wrap"><table>
+<thead>
+<tr>
+<th>Résultat de l’enquête</th>
+<th>Suite à donner</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>La pièce existe dans le logiciel</td>
+<td>Corriger le filtre, régénérer l’export et refaire le test</td>
+</tr>
+<tr>
+<td>Le document est présent sur deux lignes produit</td>
+<td>Regrouper par document avant le contrôle</td>
+</tr>
+<tr>
+<td>Deux PDF différents portent le même identifiant</td>
+<td>Conserver les deux versions et demander un examen au responsable de facturation</td>
+</tr>
+<tr>
+<td>Aucun document retrouvé</td>
+<td>Documenter les recherches et faire examiner l’historique avant intervention</td>
+</tr>
+</tbody></table></div>
+<p>Évitez de combler un trou en créant une facture fictive ou en renumérotant des pièces déjà émises. Gardez une trace de l’écart, du périmètre, de la date du test et de la décision prise. Le classeur de contrôle peut ainsi rester reproductible même après une correction de l’export.</p>
+<h2>Questions fréquentes</h2>
+<h3>Une série comportant un seul numéro est-elle complète ?</h3>
+<p>On ne peut vérifier aucune jonction à l’intérieur de ce lot. Demandez les numéros de part et d’autre de la période. Un résultat sans alerte peut simplement traduire un échantillon trop court.</p>
+<h3>Le détecteur accepte-t-il les lettres dans le numéro ?</h3>
+<p>Utilisez la première colonne pour la série et la seconde pour le suffixe numérique, limité à douze chiffres. Les zéros de tête ne distinguent pas deux suffixes lors de la comparaison. Les préfixes sont sensibles à la casse. Conservez vos références originales pour vérifier les rapprochements.</p>
+<h3>Comment tester le résultat avant d’importer un fichier réel ?</h3>
+<p>Ajoutez WEB;0020;2026-11-03 à la fin de l’exemple. Le vérificateur trie lui-même les numéros, l’alerte de rupture disparaît. Retirez ensuite la deuxième ligne 0021 et remplacez le 4 novembre de 0022 par le 6 novembre. Le lot ne présente alors plus d’écart interne.</p>
+<footer>Skoria · 17 décembre 2026 · Cas fictif et outil pédagogique réalisés avec assistance IA. Contrôlez les données sur les pièces originales.</footer></main></body></html>
