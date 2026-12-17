@@ -1,1 +1,189 @@
-<!doctype html><html lang="fr"><meta charset="UTF-8"><title>Contrôle de factures | Skoria</title><h1>Contrôle de factures</h1><p>Outil local de comparaison des références de factures fournisseurs. Le fichier de démonstration utilise des données fictives.</p></html>
+<!doctype html><html lang="fr"><head><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1"><title>Détecter les doublons de factures fournisseurs | Skoria</title><link rel=canonical href="https://nomoregambling.github.io/skoria-controle-factures/"><meta name=description content="Comparez vos références, dates et montants dans votre navigateur. Détecteur local gratuit avec exemple, formules Excel et méthode de vérification."><meta name=robots content="index,follow"><script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Détecter les doublons de factures fournisseurs","author":{"@type":"Organization","name":"Skoria"},"datePublished":"2026-12-17","inLanguage":"fr","url":"https://nomoregambling.github.io/skoria-controle-factures/","description":"Comparez vos références, dates et montants dans votre navigateur. Détecteur local gratuit avec exemple, formules Excel et méthode de vérification."}</script>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#173339;background:#fafaf6;font:18px/1.68 system-ui,sans-serif;--ink:#0b4d49;--accent:#b7f5d9}main,header{width:min(92%,810px);margin:auto}header{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #a0b7b5;padding:20px 0;font-size:14px}header b{font-size:25px;letter-spacing:-1px}h1,h2,h3{color:var(--ink);line-height:1.13;text-wrap:balance}h1{font: bold clamp(2.35rem,6vw,4rem)/1.06 Georgia;letter-spacing:-.045em;margin:40px 0 24px}h2{margin:52px 0 15px;font-size:1.8rem;letter-spacing:-.035em}h3{margin-top:30px}main>p:first-of-type{font:1.34rem/1.53 Georgia}a{color:#006560;text-underline-offset:4px}section{background:var(--ink);padding:clamp(16px,4vw,32px);border-radius:16px;color:white;margin:30px 0;font-size:16px}section a,section h2{color:var(--accent)}section h2{margin:0 0 15px}button,.btn{display:inline-block;background:var(--accent);color:#142d39;border:none;padding:12px 16px;border-radius:9px;font:600 16px system-ui;cursor:pointer;margin:6px 6px 6px 0;text-decoration:none}button:hover,.btn:hover{background:white}textarea,input{display:block;width:100%;border:0;border-radius:6px;background:#fffef7;color:#142d39;padding:12px;font:16px/1.5 monospace;margin:8px 0}textarea{white-space:pre;overflow:auto}input{max-width:285px}.wrap,pre{overflow:auto;margin:20px 0}table{border-collapse:collapse;width:100%;font-size:16px}th,td{padding:11px;border-bottom:1px solid #bfd0ce;text-align:left}th,pre,blockquote{background:#e2efeb;color:#103f41}blockquote,pre{padding:18px;margin:22px 0}blockquote p{margin:0}footer{margin:56px 0;padding:20px 0;border-top:1px solid;font-size:15px}.bar{display:flex;height:18px;overflow:hidden;border-radius:5px;margin:12px 0}.bar i{background:var(--accent)}.bar b{background:#e18a68}.bar span{background:#7db1c2}#out{white-space:pre-line;overflow-wrap:anywhere;margin-top:14px;font-variant-numeric:tabular-nums}summary{cursor:pointer}code{overflow-wrap:anywhere} @media print{section{background:white;color:black}section h2,section a{color:black}button{display:none}pre{white-space:pre-wrap}}
+</style></head><body><header><b>Skoria</b> Outils de gestion / Achats</header><main><h1>Détecter les doublons de factures fournisseurs</h1><p>Pour repérer une facture fournisseur en double, comparez le code fournisseur, le numéro de facture normalisé, la date d’émission et le montant TTC. Si ces quatre valeurs concordent, ouvrez les deux justificatifs avant de décider quelle ligne conserver. Deux achats différents peuvent avoir exactement le même prix.</p>
+<section><h2>Comparer des lignes de factures</h2>
+<label for="rows">Copiez quatre colonnes depuis Excel, sans en-tête. Dans l’ordre, indiquez le code fournisseur, la référence, la date AAAA-MM-JJ et le montant TTC en euros.</label>
+<textarea spellcheck="false" id="rows" rows="7">F12;FA-084;2026-11-08;720,00
+F12;fa 084;2026-11-08;720
+F12;FA-085;2026-11-08;720
+F39;FA-084;2026-11-08;720
+F12;FA-084;2026-11-08;765
+F12;AV-091;2026-11-10;-45
+F88;Z-50;2026-11-15;390</textarea>
+<button id="go">Vérifier les lignes</button><button id="reset">Recharger l’exemple</button><button id="clear">Effacer</button>
+<p>Calcul dans cet onglet, sans transfert au serveur. Utilisez des codes anonymes. Séparateurs acceptés entre les champs : tabulation ou point-virgule. Limite de 5 000 lignes.</p>
+<a download href="exemple.txt">Télécharger les sept lignes de test</a>
+<div id="out" role="status"></div></section>
+<script>
+function controle(txt){
+ const lines=txt.trimEnd().split(/\r?\n/),byRef=new Map,byValue=new Map,alerts=[],bad=[],skip=[]
+ if(!txt.trim())return 'Ajoutez au moins une ligne.'
+ if(lines.length>5000)return 'Divisez le fichier en lots de 5 000 lignes au maximum, sans séparer un fournisseur.'
+ function group(map,key,i){const k=JSON.stringify(key);if(!map.has(k))map.set(k,[]);map.get(k).push(i)}
+ lines.forEach((l,n)=>{
+ const f=l.split(/[;\t]/).map(s=>s.trim()),[id,raw,date,m]=f,ref=raw?.toUpperCase().replace(/[\s./-]/g,''),money=m?.replace(/\s/g,'').replace(',','.')
+ if(f.length!==4||!id||!ref||!/^\d{4}-\d\d-\d\d$/.test(date)||!Number.isFinite(Date.parse(date))||new Date(date).toISOString().slice(0,10)!==date||! /^-?\d{1,10}(\.\d{1,2})?$/.test(money)){bad.push(n+1);return}
+ let cents=Math.round(Number(money)*100)
+ if(cents<=0){skip.push(n+1);return}
+ let row={n:n+1,date,cents,ref}
+ group(byRef,[id,ref],row);group(byValue,[id,date,cents],row)
+ })
+ const nums=g=>g.map(v=>v.n).join(', ')
+ for(let g of byRef.values())if(g.length>1){
+ let exact=new Map;g.forEach(v=>group(exact,[v.date,v.cents],v))
+ for(let a of exact.values())if(a.length>1)alerts.push('Même clé complète • lignes '+nums(a))
+ if(exact.size>1)alerts.push('Référence commune, date ou montant différent • lignes '+nums(g))}
+ for(let g of byValue.values())if(new Set(g.map(v=>v.ref)).size>1)alerts.push('Même fournisseur, date et montant, références distinctes dans le groupe • lignes '+nums(g))
+ return [alerts.length+' groupe(s) à examiner. Un numéro peut apparaître plusieurs fois.',...alerts,bad.length?'Format à corriger • lignes '+bad.join(', '):'',skip.length?'Montant nul ou négatif hors comparaison • lignes '+skip.join(', '):''].filter(Boolean).join('\n')
+}
+const el=id=>document.getElementById(id),sample=el('rows').value,run=()=>el('out').textContent=controle(el('rows').value)
+el('go').onclick=run;el('rows').oninput=()=>el('out').textContent='';el('reset').onclick=()=>{el('rows').value=sample;run()};el('clear').onclick=()=>{el('rows').value='';run()};run()
+</script>
+
+
+<h2>Que montrent les sept lignes de l’exemple ?</h2>
+<p>Une entreprise reçoit un PDF de 720 € par courriel. Le lendemain, un collègue récupère la même pièce sur le portail du fournisseur. Le premier import conserve le tiret du numéro. Le second remplace ce tiret par un espace et passe les lettres en minuscules. Pour compliquer le contrôle, le même fournisseur a bien livré une deuxième commande à 720 € ce jour-là.</p>
+<p>Le détecteur produit trois groupes. Chacun raconte une histoire différente. Les lignes 1 et 2 figurent dans plusieurs groupes parce que les règles portent sur des combinaisons de colonnes différentes. Les additionner reviendrait à compter plusieurs fois la même alerte.</p>
+<div class="wrap"><table>
+<thead>
+<tr>
+<th>Lignes</th>
+<th>Observation</th>
+<th>Pièce à ouvrir en premier</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>1 et 2</td>
+<td>FA-084 et fa 084 donnent FA084 pour 720 € le même jour</td>
+<td>Les deux images de la facture</td>
+</tr>
+<tr>
+<td>1, 2 et 5</td>
+<td>La référence FA084 apparaît aussi pour 765 €</td>
+<td>Le détail des taxes et la dernière version reçue</td>
+</tr>
+<tr>
+<td>1, 2 et 3</td>
+<td>Deux références normalisées pour une date et un TTC identiques</td>
+<td>Les bons de livraison des deux commandes</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Un autre fournisseur emploie le même numéro</td>
+<td>La fiche fournisseur si le code semble douteux</td>
+</tr>
+<tr>
+<td>6</td>
+<td>Le montant est négatif</td>
+<td>L’avoir et la référence de la facture concernée</td>
+</tr>
+<tr>
+<td>7</td>
+<td>Aucune correspondance dans ce lot</td>
+<td>Rien à déduire pour les périodes absentes</td>
+</tr>
+</tbody></table></div>
+<p><strong>Quelle somme a été payée deux fois ?</strong> Les données ci-dessus ne permettent pas de le savoir. Elles décrivent des factures. Pour établir un double décaissement, il manque les mouvements bancaires, leur bénéficiaire et leur affectation. Même si les lignes 1 et 2 représentent le même document, un seul virement a pu partir.</p>
+<h2>Préparer un export qui compare des pièces de même nature</h2>
+<p>Prenez une ligne par facture. Un export de journal d’achats peut contenir plusieurs lignes pour une seule pièce, par exemple une pour le transport, une pour les marchandises et une pour la TVA. Si le logiciel répète le TTC du document sur chacune, le détecteur verra plusieurs candidats parfaitement identiques. Un export de la liste des factures est souvent plus simple à exploiter.</p>
+<p>Commencez par isoler une seule société et une seule devise. Si vous tenez deux entités, le même fournisseur peut avoir envoyé à chacune une pièce avec un code interne proche. Un montant de 720 en dollars peut aussi rejoindre à tort un montant de 720 en euros. Le calculateur suppose que chaque ligne positive représente une facture en euros et que les avoirs portent un signe négatif.</p>
+<p>Conservez votre fichier source en lecture seule. Dans une copie, ajoutez un numéro de ligne avant de trier et notez l’origine de chaque entrée. Ce repère doit permettre de revenir à l’écriture et au document archivés. Les numéros affichés par le détecteur commencent à 1 dans la zone de saisie. Si l’en-tête d’Excel occupe la première ligne, la ligne 1 du résultat correspond donc à la ligne 2 de la feuille.</p>
+<h3>Comment traiter deux codes pour le même fournisseur ?</h3>
+<p>Un service achats utilise F12 pour les marchandises et F012 pour la maintenance. Si ces codes désignent la même entité de facturation, la comparaison les sépare et laisse passer une éventuelle répétition. Construisez une table de correspondance à partir des pièces et du référentiel fournisseur. Conservez les deux anciens codes et ajoutez une colonne de regroupement documentée.</p>
+<p>Lorsque les fiches comportent des identifiants français, le <a href="https://skoria.hashnode.dev/verifier-siret-csv-python">tutoriel de contrôle des SIRET dans un CSV</a> aide à repérer les erreurs de format avant cette étape. Vérifiez ensuite à quel établissement et à quelle société le document se rapporte. Un simple contrôle de chiffres ne prouve ni l’identité de l’émetteur ni la réalité de la prestation.</p>
+<h2>Trois règles de détection à reproduire dans Excel</h2>
+<p>Placez le fournisseur en A, le numéro original en B, la date en C et le montant TTC numérique en D. Utilisez la ligne 1 pour les titres. Dans cet exemple, la dernière ligne possible est 5001. Les formules ci-dessous utilisent la syntaxe française d’Excel et supposent que les lignes sont complètes, les fournisseurs homogènes et les montants déjà arrondis au centime.</p>
+<h3>1. Construire une référence comparable</h3>
+<p>En E2, la formule suivante retire les espaces ordinaires, les tirets, les points et les barres obliques. Elle transforme les minuscules en majuscules. Recopiez-la sur les lignes remplies. Le détecteur en ligne retire aussi les autres caractères d’espacement, notamment les espaces insécables que l’on retrouve après une copie depuis un PDF.</p>
+<pre><code>=MAJUSCULE(SUBSTITUE(SUBSTITUE(SUBSTITUE(SUBSTITUE(B2;&quot; &quot;;&quot;&quot;);&quot;-&quot;;&quot;&quot;);&quot;/&quot;;&quot;&quot;);&quot;.&quot;;&quot;&quot;))
+</code></pre>
+<p>Testez la transformation sur les séries les plus courantes. Chez un fournisseur, AB-12 et A-B12 peuvent désigner deux factures distinctes. Dans ce cas les deux références donnent AB12. Le numéro d’origine reste indispensable pour interpréter le résultat. Gardez également les zéros à gauche en important les références au format texte.</p>
+<h3>2. Compter les correspondances complètes</h3>
+<p>En F2, utilisez quatre critères simultanés. Si le résultat vaut 2, la ligne courante et une autre ligne du tableau partagent la clé. Pour une série de trois imports identiques, chaque ligne affichera 3. Le filtre supérieur à 1 présente donc toutes les occurrences, ce qui aide à retrouver la première version reçue.</p>
+<pre><code>=SI(D2&lt;=0;0;NB.SI.ENS($A$2:$A$5001;A2;$E$2:$E$5001;E2;$C$2:$C$5001;C2;$D$2:$D$5001;D2))
+</code></pre>
+<p>Contrôlez le format de C avant de conclure. Si le logiciel exporte des horodatages, deux cellules peuvent afficher le même jour et contenir des heures différentes. Sur une date Excel numérique, ENT(C2) permet de travailler sur le jour entier dans une colonne auxiliaire. Vérifiez aussi les références contenant des astérisques ou des points d’interrogation, qui peuvent servir de caractères génériques dans les critères Excel.</p>
+<h3>3. Chercher les écarts de version</h3>
+<p>En G2, comparez le nombre de factures positives qui portent le même numéro chez ce fournisseur au nombre trouvé en F2. Une valeur supérieure à zéro attire l’attention sur les versions qui divergent par leur date ou leur montant. Dans notre exemple, les deux imports à 720 € ont chacun une autre version à 765 €.</p>
+<pre><code>=SI(D2&lt;=0;0;NB.SI.ENS($A$2:$A$5001;A2;$E$2:$E$5001;E2;$D$2:$D$5001;&quot;&gt;0&quot;)-F2)
+</code></pre>
+<p>Pour chercher les numéros différents à date et prix identiques, remplacez le critère de référence par les deux critères date et TTC, puis soustrayez à nouveau F2. Une livraison récurrente peut générer beaucoup de lignes dans cette catégorie. Triez-les par fournisseur pour repérer les séries attendues.</p>
+<pre><code>=SI(D2&lt;=0;0;NB.SI.ENS($A$2:$A$5001;A2;$C$2:$C$5001;C2;$D$2:$D$5001;D2)-F2)
+</code></pre>
+<h2>De l’alerte à la décision de règlement</h2>
+<p>Imaginons que le PDF à 765 € corresponde à la version initiale d’une commande et que le fournisseur accorde ensuite une remise de 45 €. Le rapprochement arithmétique donne bien 720 €. Pourtant, le seul fait de trouver un document négatif de 45 € dans le dossier ne dit pas à quelle livraison il se rapporte.</p>
+<p>Ouvrez l’avoir, relevez le numéro de la pièce corrigée et comparez les montants hors taxes, la TVA et le TTC. Le <a href="https://www.skoria.fr/documents/facture-avoir">guide de Skoria sur la facture d’avoir</a> illustre les éléments à retrouver sur ce document. Si le lien avec la facture initiale reste incertain, conservez les pièces et faites confirmer l’affectation avant de modifier le solde.</p>
+<div class="wrap"><table>
+<thead>
+<tr>
+<th>Après examen</th>
+<th>Décision à documenter</th>
+<th>Trace utile</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Même pièce reçue par deux canaux</td>
+<td>Identifier l’exemplaire de référence et bloquer le double traitement</td>
+<td>Identifiants des deux imports</td>
+</tr>
+<tr>
+<td>Deux prestations distinctes</td>
+<td>Conserver les deux dossiers</td>
+<td>Bons de commande et réception</td>
+</tr>
+<tr>
+<td>Deux versions contradictoires</td>
+<td>Demander quelle pièce reste valable</td>
+<td>Réponse datée du fournisseur</td>
+</tr>
+<tr>
+<td>Deux virements exécutés</td>
+<td>Vérifier les retours et ouvrir un suivi de régularisation</td>
+<td>Références des opérations et confirmation du bénéficiaire</td>
+</tr>
+</tbody></table></div>
+<p>Le <a href="https://www.impots.gouv.fr/sites/default/files/media/1_metier/2_professionnel/EV/2_gestion/290_facturation_electronique/guide_pratique_facturation_electronique.pdf">guide pratique de la DGFiP sur la facturation électronique</a> traite notamment de la réception d’une même facture par plusieurs canaux. Pour l’équipe, une règle simple consiste à rattacher chaque copie au dossier qui porte la validation du paiement.</p>
+<h3>Construire une piste de vérification courte</h3>
+<p>Dans une feuille séparée, notez la date du contrôle, le fournisseur, les références brutes, le motif, la personne qui a vérifié et la suite donnée. Évitez de renommer les références d’origine pour faire disparaître une alerte. Au prochain import, la même difficulté réapparaîtrait sans explication.</p>
+<p>Voici une ligne de suivi possible pour notre exemple fictif.</p>
+<blockquote>
+<p>12 novembre — F12 — lignes 1 et 2. Même PDF et même livraison, reçus par courriel puis portail. Première pièce rattachée au dossier achats 318. Deuxième import signalé comme copie. Ligne 5 encore en attente de confirmation. Aucun virement vérifié à ce stade.</p>
+</blockquote>
+<h2>Vérifier que le contrôle fonctionne sur votre fichier</h2>
+<p>Rechargez l’exemple, puis modifiez une seule valeur à la fois. Vous saurez ainsi quelle règle a réagi et vous pourrez comparer les résultats à ceux de votre feuille de calcul. Revenez au jeu initial avant chaque essai.</p>
+<div class="wrap"><table>
+<thead>
+<tr>
+<th>Modification</th>
+<th>Effet attendu</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Remplacer fa 084 par FA/084</td>
+<td>Les lignes 1 et 2 restent regroupées</td>
+</tr>
+<tr>
+<td>Remplacer 720 par 721 en ligne 2</td>
+<td>La clé complète ne se répète plus</td>
+</tr>
+<tr>
+<td>Saisir 2026-02-30 en ligne 3</td>
+<td>La date apparaît parmi les formats à corriger</td>
+</tr>
+<tr>
+<td>Changer F39 en F12 en ligne 4</td>
+<td>La clé complète regroupe les lignes 1, 2 et 4</td>
+</tr>
+</tbody></table></div>
+<p>Si vous dépassez 5 000 lignes, formez des lots par code fournisseur après avoir harmonisé les codes. Un découpage par mois peut séparer une pièce importée fin novembre de sa copie reçue en décembre. Pour un fournisseur qui dépasse à lui seul la limite, utilisez un tableur avec des plages adaptées ou un traitement dans votre logiciel.</p>
+<h2>Questions fréquentes</h2>
+<h3>Une référence manquante peut-elle être remplacée par zéro ?</h3>
+<p>Cela créerait un groupe artificiel de factures sans numéro. Le détecteur isole les lignes incomplètes. Retrouvez le numéro sur le document original ou traitez ces lignes dans une liste séparée avec le montant, la date et le bon de commande.</p>
+<h3>Pourquoi deux mensualités de même prix ne ressortent-elles pas ?</h3>
+<p>La règle sur les montants identiques exige le même jour d’émission. Deux mensualités portant des numéros et des dates différents ne se rencontrent donc pas. Si vous soupçonnez une double facturation d’abonnement, comparez aussi les périodes de service et le contrat.</p>
+<h3>Peut-on supprimer directement les doublons dans Excel ?</h3>
+<p>La commande de suppression écarte des lignes selon les colonnes sélectionnées. Elle ne sait pas quel document a été validé, ni quel règlement a été rapproché. Travaillez sur une copie et conservez les décisions dans une feuille séparée. Pour une écriture déjà comptabilisée, faites valider la correction par la personne chargée de la tenue.</p>
+<h3>Que signifie un résultat sans alerte ?</h3>
+<p>Aucun groupe ne répond aux règles dans les lignes exploitables du lot. Vérifiez les rejets, les montants négatifs et les périodes couvertes. Une faute sur le numéro associée à une date différente peut suffire à masquer un doublon. Le traitement ne lit ni les PDF ni les relevés bancaires.</p>
+<footer>Skoria · 17 décembre 2026 · Exemples fictifs · Guide et outil conçus avec assistance IA. Vérifiez les résultats sur vos pièces originales.</footer></main></body></html>
